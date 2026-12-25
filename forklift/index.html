@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forklift 3D tracking | Mohamed Ashraf</title>
+<meta name="claude:search" content="A 3D warehouse view that replays real ultra-wideband tracking data from a forklift: the truck drives, lifts and moves two pallets between racks while live readouts, a timeline and an event log update. Below it, key figures show idle time, loaded versus empty travel, move cycle times, reversing and how accurately pallets were located. Also called a real-time location system dashboard, RTLS digital twin or forklift telematics view.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15181b);--panel:light-dark(#f3f4f5,#1d2125);--ink:light-dark(#121417,#eef0f2);--mute:light-dark(#5a6068,#a3a9b0);--line:light-dark(#dfe2e5,#2c3136);--yellow:#f2b705;--blue:light-dark(#1f4e8c,#5b8fd6);--orange:#e8641b;--idle:light-dark(#a6abb1,#6d737a);--empty:light-dark(#7fb0e6,#8fbdf0);--floor:light-dark(#d5d7d9,#2a2e32);--stage:light-dark(#e9ebed,#101315)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+a{color:var(--blue)}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header h1{font-size:clamp(28px,3.4vw,42px);font-weight:700;max-width:34ch}
+header p{color:var(--mute);max-width:72ch;margin:10px 0 0}
+.tag{display:inline-block;background:var(--yellow);color:#121417;font-weight:600;border-radius:4px;padding:2px 10px;margin-bottom:14px;font-size:15px}
+</style>
+<header class="band" style="padding-bottom:18px"><div class="wrap">
+<p style="margin:0 0 12px"><a href="../">← Mohamed Ashraf, portfolio</a></p>
+<span class="tag">Replay of recorded data</span>
+<h1>One forklift, 14.5 minutes: idle a third of the time, pallets found within 15 cm</h1>
+<p>Real ultra-wideband (UWB) positions from a forklift working in an industrial site, replayed at their original timing. The pipeline is built for a live feed: swap the replay for anchors on a real floor and nothing else changes.</p>
+</div></header>
+
+<style>
+.live{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);gap:16px;height:clamp(440px,64vh,660px);grid-template-rows:minmax(0,1fr)}
+.stage{position:relative;background:var(--stage);border-radius:10px;overflow:hidden;height:100%}
+.side{height:100%;min-height:0}
+@media(max-width:900px){.live{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;height:auto}.stage{height:clamp(340px,60vh,520px)}.side{height:auto}.log{max-height:360px}}
+.stage canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.views{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.views button{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-height:40px;cursor:pointer}
+.views button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lbl.p{background:var(--yellow);color:#121417;border-color:var(--yellow)}
+.lbl{position:absolute;transform:translate(-50%,-100%);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:1px 7px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}
+.side{display:flex;flex-direction:column;gap:12px}
+.read{background:var(--panel);border-radius:10px;padding:14px 16px;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+.read div{display:flex;flex-direction:column}
+.read span{color:var(--mute);font-size:14px}
+.read b{font-family:"Barlow Semi Condensed",sans-serif;font-size:26px;font-weight:600;line-height:1.1}
+.read .wide{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
+.chip{border-radius:999px;padding:3px 12px;font-weight:600;font-size:15px;color:#121417}
+.rev{color:var(--orange);font-weight:600;font-size:15px;visibility:hidden}
+.log{background:var(--panel);border-radius:10px;padding:12px 16px;flex:1;min-height:0;overflow:auto}
+.log h2{font-size:20px;margin-bottom:6px}
+.log ol{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:3.4em minmax(0,1fr) auto;gap:8px;padding:7px 0;border-top:1px solid var(--line);cursor:pointer;color:var(--mute)}
+.log li.done{color:var(--ink)}
+.log li.now{color:var(--ink);font-weight:600}
+.log li small{font-size:14px}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap live">
+<div class="stage" id="stage">
+<div class="load" id="load">Loading tracking data…</div>
+<div class="views" role="group" aria-label="Camera and layers">
+<button id="vOver" aria-pressed="true">Overview</button>
+<button id="vFollow" aria-pressed="false">Follow forklift</button>
+<button id="vTop" aria-pressed="false">Top down</button>
+<button id="tTrail" aria-pressed="true">Trail</button>
+<button id="tHeat" aria-pressed="false">Heatmap</button>
+</div>
+</div>
+<div class="side">
+<div class="read">
+<div class="wide"><span id="clock">00:00 of 14:36</span><span class="chip" id="state">Idle</span></div>
+<div><span>Speed</span><b id="spd">0.0 km/h</b></div>
+<div><span>Fork height</span><b id="fz">0.00 m</b></div>
+<div><span>Distance so far</span><b id="dist">0 m</b></div>
+<div><span>Of it loaded</span><b id="ld">0 m</b></div>
+<div><span>UWB anchors in view</span><b id="anc">0</b></div>
+<div><span>&nbsp;</span><b class="rev" id="rev">Reversing</b></div>
+</div>
+<div class="log"><h2>Pallet moves</h2><ol id="log"></ol></div>
+</div>
+</div></section>
+
+<style>
+.tl{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:12px;align-items:center}
+.tl button,.tl select{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:0 14px;cursor:pointer}
+#play{background:var(--yellow);color:#121417;border-color:var(--yellow);font-weight:600;min-width:92px}
+.track{position:relative;height:44px;cursor:pointer}
+.bandrow{position:absolute;inset:8px 0 14px;display:flex;border-radius:4px;overflow:hidden}
+.bandrow i{display:block;height:100%}
+.ticks{position:absolute;left:0;right:0;bottom:0;height:12px}
+.ticks i{position:absolute;width:2px;height:12px;background:var(--ink);transform:translateX(-1px)}
+.head{position:absolute;top:2px;bottom:0;width:3px;background:var(--ink);border-radius:2px;transform:translateX(-1px)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;color:var(--mute);font-size:14px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+<div class="tl">
+<button id="play">Play</button>
+<select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="4">4×</option><option value="16" selected>16×</option><option value="64">64×</option></select>
+<div class="track" id="track" role="slider" aria-label="Replay position" tabindex="0" aria-valuemin="0" aria-valuemax="876" aria-valuenow="0">
+<div class="bandrow" id="bandrow"></div><div class="ticks" id="ticks"></div><div class="head" id="head"></div>
+</div>
+</div>
+<div class="key"><span style="--c:var(--blue)">Travel loaded</span><span style="--c:var(--empty)">Travel empty</span><span style="--c:var(--yellow)">Handling a pallet</span><span style="--c:var(--idle)">Idle</span><span>Black ticks mark pick-ups and drops</span></div>
+</div></section>
+
+<style>
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;border-top:2px solid var(--ink);padding-top:18px}
+@media(max-width:820px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.figs b{display:block;font-family:"Barlow Semi Condensed",sans-serif;font-size:clamp(34px,4vw,46px);font-weight:700;line-height:1}
+.figs p{margin:6px 0 0;color:var(--mute);font-size:15px}
+.figs em{font-style:normal;color:var(--ink);font-weight:600}
+</style>
+<section class="band"><div class="wrap">
+<div class="figs" id="figs"></div>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.two h2{font-size:26px;margin-bottom:12px}
+.split{display:flex;height:48px;border-radius:6px;overflow:hidden;margin-bottom:8px}
+.split i{display:flex;align-items:center;padding-left:8px;font-style:normal;font-weight:600;font-size:14px;color:#121417;white-space:nowrap;overflow:hidden}
+.rows div{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.rows span:last-child{text-align:right;font-weight:600}
+.bar{height:14px;border-radius:3px;background:var(--blue)}
+.note{color:var(--mute);font-size:14px;margin-top:8px}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap two">
+<div>
+<h2>Where the 14.5 minutes went</h2>
+<div class="split" id="split"></div>
+<p class="note" id="splitNote"></p>
+<h2 style="margin-top:28px">Move cycles, pick-up to drop</h2>
+<div class="rows" id="cyc"></div>
+<p class="note">The last move includes a 3.7 minute drop window exactly as it was logged.</p>
+</div>
+<div>
+<h2>How close the system placed each pallet</h2>
+<div class="rows" id="acc"></div>
+<p class="note">Horizontal gap between the position worked out from the forklift's own tag and fork sensors, and the position measured by hand. The pallets carried no tag of their own.</p>
+</div>
+</div></section>
+
+<style>
+.act{background:var(--panel)}
+.act h2{font-size:clamp(26px,3vw,34px);margin-bottom:14px}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 32px;margin:0;padding:0;list-style:none}
+@media(max-width:820px){.acts{grid-template-columns:minmax(0,1fr)}}
+.acts li{border-top:2px solid var(--yellow);padding-top:10px}
+.acts b{display:block;font-size:18px}
+.acts span{color:var(--mute)}
+</style>
+<section class="band act"><div class="wrap">
+<h2>What this would change on a real floor</h2>
+<ul class="acts" id="acts"></ul>
+</div></section>
+
+<style>
+footer{color:var(--mute);font-size:15px}
+footer p{max-width:80ch;margin:0 0 8px}
+</style>
+<footer class="band"><div class="wrap">
+<p>Data: Fjodorov, Laadung, Tommingas and Ulp (2025), <a href="https://doi.org/10.48726/zmv9c-p1e64">Dataset of forklift-deployed multi-sensor setup for indirect tracking of markerless industrial products</a>, TalTech Data Repository. UWB positions at 5 Hz, fork elevation at 12 Hz, eight logged pallet events with hand-measured positions.</p>
+<p>The facility layout is not published. Racks are drawn where pallets were picked and dropped, at the measured heights, facing the way the forklift approached them.</p>
+</div></footer>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+{
+const $=id=>document.getElementById(id);
+const res=await fetch('data.json');
+let D;
+{const total=+res.headers.get('content-length')||0,rd=res.body.getReader(),parts=[];let got=0;
+ for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('load').textContent=`Loading tracking data… ${(got/1024).toFixed(0)} KB${total?' of '+(total/1024).toFixed(0)+' KB':''}`;}
+ D=JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));}
+const F=D.frames,N=F.t.length,T0=F.t[0],T1=F.t[N-1],K=D.kpi;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const cv=n=>{const e=document.createElement('i');e.style.color=`var(${n})`;document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c;};
+const SN=['Idle','Travel empty','Travel loaded','Handling a pallet'],SV=['--idle','--empty','--blue','--yellow'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mmss=s=>{s=Math.max(0,Math.round(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+// cumulative distance
+const cum=new Float32Array(N),cumL=new Float32Array(N);
+for(let i=1;i<N;i++){const d=Math.hypot(F.x[i]-F.x[i-1],F.y[i]-F.y[i-1]);cum[i]=cum[i-1]+d;cumL[i]=cumL[i-1]+(F.s[i]===2?d:0);}
+const CX=35,CY=-20,W=(x,y)=>new THREE.Vector3(x-CX,0,-(y-CY));
+const nearLoc=(x,y)=>D.locs.reduce((a,l)=>Math.hypot(l.x-x,l.y-y)<Math.hypot(a.x-x,a.y-y)?l:a);
+const idxAt=t=>{let lo=0,hi=N-1;while(lo<hi){const m=(lo+hi+1)>>1;if(F.t[m]<=t)lo=m;else hi=m-1;}return lo;};
+
+// ---------- scene ----------
+const stage=$('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.prepend(renderer.domElement);$('load').remove();
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(40,1,0.1,400);
+const ctl=new OrbitControls(cam,renderer.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=1.5;ctl.minDistance=4;ctl.maxDistance=120;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a8f96,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-18,30,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:1,far:90});scene.add(sun);
+const floorMat=new THREE.MeshStandardMaterial({roughness:.95});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(48,46),floorMat);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(46,23,0x9aa0a6,0x9aa0a6);grid.material.opacity=.25;grid.material.transparent=true;grid.position.y=.005;scene.add(grid);
+const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.6,metalness:.1});
+const box=(w,h,d,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;return o;};
+
+// heatmap texture (1 m cells)
+const hc=document.createElement('canvas');hc.width=48;hc.height=46;const hx=hc.getContext('2d');
+const hmax=Math.max(...D.heat.map(h=>h[2]));
+for(const [gx,gy,s] of D.heat){const a=Math.min(1,0.15+Math.sqrt(s/hmax));const px=gx-CX+24,py=-(gy-CY)+23-1;hx.fillStyle=`rgba(232,100,27,${a.toFixed(2)})`;hx.fillRect(px,py,1,1);}
+const htex=new THREE.CanvasTexture(hc);htex.magFilter=THREE.NearestFilter;
+const heat=new THREE.Mesh(new THREE.PlaneGeometry(48,46),new THREE.MeshBasicMaterial({map:htex,transparent:true,depthWrite:false}));heat.rotation.x=-Math.PI/2;heat.position.y=.02;heat.visible=false;scene.add(heat);
+
+// racks and zones
+const blueM=M(0x1f4e8c),orM=M(0xe8641b),yelM=M(0xf2b705),darkM=M(0x2b2f33),tireM=M(0x1a1a1a);
+const headingAt=t=>F.h[idxAt(t)];
+const labels=[];
+for(const l of D.locs){
+  const g=new THREE.Group();g.position.copy(W(l.x,l.y));
+  const ev=D.events.find(e=>Math.hypot(e.true[0]-l.x,e.true[1]-l.y)<1.5);
+  g.rotation.y=THREE.MathUtils.degToRad(headingAt(ev.t0));
+  if(l.levels.length){
+    const back=-0.55,depth=1.1,width=2.7;
+    for(const sx of[-1,1])for(const dz of[0,1]) g.add(box(.09,3.1,.09,blueM,back+dz*depth,1.55,sx*width/2));
+    for(const lv of l.levels.filter(v=>v>0.1)) for(const dz of[0,1]) g.add(box(.06,.1,width,orM,back+dz*depth,lv-0.05,0));
+    for(const dz of[0,1]) g.add(box(.06,.1,width,orM,back+dz*depth,2.2,0));
+  }else{
+    for(const [w,d,x,z] of[[3,.08,0,1.5],[3,.08,0,-1.5],[.08,3,1.5,0],[.08,3,-1.5,0]]) g.add(box(w,.01,d,yelM,x+0.5,.01,z));
+  }
+  scene.add(g);
+  const el=document.createElement('div');el.className='lbl';el.textContent=l.name;stage.appendChild(el);labels.push({el,p:W(l.x,l.y).setY(l.levels.length?3.7:0.6)});
+}
+
+// forklift (faces +x)
+const fk=new THREE.Group();
+fk.add(box(1.7,.7,1.05,yelM,-.35,.55,0));                 // body
+fk.add(box(.5,.8,1.05,darkM,-1.15,.6,0));                 // counterweight
+for(const [x,z] of[[-.95,.48],[-.95,-.48],[.25,.48],[.25,-.48]]) fk.add(box(.06,1.25,.06,darkM,x,1.5,z)); // guard posts
+fk.add(box(1.3,.06,1.05,darkM,-.35,2.12,0));              // roof
+fk.add(box(.5,.5,.5,M(0x3a3f45),-.4,1.1,0));              // seat
+for(const z of[.32,-.32]) fk.add(box(.08,2.3,.1,darkM,.62,1.25,z)); // mast
+for(const [x,z] of[[.3,.5],[.3,-.5],[-.95,.5],[-.95,-.5]]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.22,18),tireM);w.rotation.x=Math.PI/2;w.position.set(x,.27,z);w.castShadow=true;fk.add(w);}
+const fork=new THREE.Group();fork.add(box(.06,.55,.9,darkM,.7,.3,0));for(const z of[.3,-.3]) fork.add(box(1.1,.05,.12,darkM,1.25,.03,z));fk.add(fork);
+scene.add(fk);
+// pallets
+const pal=c=>{const g=new THREE.Group();g.add(box(1.2,.14,.85,M(0xb7834f),0,.07,0));g.add(box(1.1,.6,.78,M(c),0,.44,0));return g;};
+const P=[pal(0xc9a46a),pal(0x9fb7cf)];P.forEach(p=>scene.add(p));
+const plabel=['Pallet 1','Pallet 2'].map(n=>{const el=document.createElement('div');el.className='lbl p';el.textContent=n;stage.appendChild(el);return el;});
+function restPos(k,t){ // k: 0 or 1 -> payload 1/2
+  let pos=[51.55,-14.73,k===0?0.76:0];
+  for(const e of D.events){ if(e.kind!=='Drop-down'||!e.payloads.includes(k+1)||e.t1>t) continue;
+    const z=e.payloads.length===2?(k===0?e.true[2]+0.74:e.true[2]):e.true[2];pos=[e.true[0],e.true[1],z];}
+  return pos;
+}
+// trail
+const TR=300,tg=new THREE.BufferGeometry(),tp=new Float32Array(TR*3),tc=new Float32Array(TR*3);
+tg.setAttribute('position',new THREE.BufferAttribute(tp,3));tg.setAttribute('color',new THREE.BufferAttribute(tc,3));
+const trail=new THREE.Line(tg,new THREE.LineBasicMaterial({vertexColors:true}));trail.frustumCulled=false;scene.add(trail);
+let SC=[];
+function theme(){scene.background=new THREE.Color(cv('--stage'));floorMat.color=new THREE.Color(cv('--floor'));SC=SV.map(v=>new THREE.Color(cv(v)));draw(true);}
+
+// ---------- timeline band ----------
+{let html='',st=F.s[0],t0=T0;for(let i=1;i<=N;i++){if(i===N||F.s[i]!==st){const t1=i===N?T1:F.t[i];html+=`<i style="width:${((t1-t0)/(T1-T0)*100).toFixed(3)}%;background:var(${SV[st]})" title="${SN[st]}"></i>`;if(i<N){st=F.s[i];t0=F.t[i];}}}
+ $('bandrow').innerHTML=html;
+ $('ticks').innerHTML=D.events.map(e=>`<i style="left:${((e.t0-T0)/(T1-T0)*100).toFixed(2)}%" title="${esc(e.kind)} at ${mmss(e.t0)}"></i>`).join('');}
+$('log').innerHTML=D.events.map((e,i)=>{const l=nearLoc(e.true[0],e.true[1]);return `<li data-i="${i}"><span>${mmss(e.t0)}</span><span>${esc(e.kind)} ${e.payloads.map(p=>'pallet '+p).join(' and ')}<br><small>${esc(l.name)}, ${e.true[2]>0.1?'level '+e.true[2].toFixed(2)+' m':'floor'}</small></span><small>±${Math.round(e.err_xy_cm)} cm</small></li>`;}).join('');
+
+// ---------- figures ----------
+const sh=K.share,pct=v=>Math.round(v*100)+'%';
+$('figs').innerHTML=[
+ [pct(sh.Idle),'of the time standing <em>idle</em>, the largest single block'],
+ [pct(K.dist_empty/K.distance_m),`of ${Math.round(K.distance_m)} m driven was <em>empty travel</em>, ${Math.round(K.dist_empty)} m with no pallet`],
+ [Math.round(K.avg_xy_err_cm)+' cm','average gap between the computed and measured <em>pallet position</em>'],
+ [pct(K.reverse_share_moving),`of moving time spent <em>reversing</em>, ${Math.round(K.reverse_dist_m)} m in all`]
+].map(([b,p])=>`<div><b>${b}</b><p>${p}</p></div>`).join('');
+const order=[['Idle','--idle','Idle'],['Travel empty','--empty','Empty'],['Travel loaded','--blue','Loaded'],['Handling','--yellow','Handling']];
+$('split').innerHTML=order.map(([k,v,n])=>`<i style="width:${sh[k]*100}%;background:var(${v})${k==='Travel loaded'?';color:#fff':''}">${n} ${pct(sh[k])}</i>`).join('');
+$('splitNote').textContent=`Handling covers the time spent picking up and putting down a pallet. Average moving speed ${(K.avg_speed_moving*3.6).toFixed(1)} km/h, top speed ${(K.max_speed*3.6).toFixed(1)} km/h.`;
+const cmax=Math.max(...D.cycles.map(c=>c.cycle_s));
+$('cyc').innerHTML=D.cycles.map(c=>`<div><span>Pallet ${String(c.payloads).replace(/[\[\]]/g,'').replace(', ',' + ')}</span><span class="bar" style="width:${c.cycle_s/cmax*100}%"></span><span>${(c.cycle_s/60).toFixed(1)} min</span></div>`).join('');
+const amax=Math.max(...D.events.map(e=>e.err_xy_cm));
+$('acc').innerHTML=D.events.map(e=>`<div><span>${esc(e.kind)} ${mmss(e.t0)}</span><span class="bar" style="width:${e.err_xy_cm/amax*100}%;background:var(--yellow)"></span><span>${e.err_xy_cm.toFixed(0)} cm</span></div>`).join('');
+$('acts').innerHTML=[
+ ['Give the truck more moves',`It stood idle ${pct(sh.Idle)} of the session. Feeding it tasks from a queue instead of on call would raise moves per hour without a second truck.`],
+ ['Pair drops with pick-ups',`${Math.round(K.dist_empty)} m of travel carried nothing. Sending the next pick-up near the last drop (task interleaving) cuts empty runs.`],
+ ['Mark where it reverses',`It reversed for ${Math.round(K.reverse_dist_m)} m. Pedestrian lanes and a rear warning light where reversing clusters lower the risk to people on foot.`],
+ ['Find any pallet without searching',`Pallets were placed within ${Math.round(K.avg_xy_err_cm)} cm on average using only the truck's own tag and fork sensors, so stock is located on the map, not by walking the aisles.`]
+].map(([b,s])=>`<li><b>${b}</b><span>${s}</span></li>`).join('');
+
+// ---------- playback ----------
+let t=T0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,speed=16,view='over',showTrail=true,last=performance.now(),dirty=true;
+const lerpA=(a,b,f)=>{let d=((b-a+540)%360)-180;return a+d*f;};
+function state(tt){const i=idxAt(tt),j=Math.min(i+1,N-1),f=j>i?(tt-F.t[i])/(F.t[j]-F.t[i]):0;
+  return {i,x:F.x[i]+(F.x[j]-F.x[i])*f,y:F.y[i]+(F.y[j]-F.y[i])*f,h:lerpA(F.h[i],F.h[j],f),z:F.z[i]+(F.z[j]-F.z[i])*f};}
+const camPos=new THREE.Vector3(),tgtPos=new THREE.Vector3();
+function setView(v){view=v;for(const [id,n] of[['vOver','over'],['vFollow','follow'],['vTop','top']])$(id).setAttribute('aria-pressed',v===n);
+  if(v==='over'){cam.position.set(-3,33,33);ctl.target.set(1,0,2.5);} if(v==='top'){cam.position.set(0.01,46,0.01);ctl.target.set(0,0,0);} dirty=true;}
+function draw(force){
+  const s=state(t);
+  fk.position.copy(W(s.x,s.y));fk.rotation.y=THREE.MathUtils.degToRad(s.h);fork.position.y=Math.max(0,s.z)+0.12;
+  const both=F.p1[s.i]>=1&&F.p1[s.i]<=3&&F.p2[s.i]>=1&&F.p2[s.i]<=3;
+  [F.p1[s.i],F.p2[s.i]].forEach((st,k)=>{
+    const onFork=st===1||st===2||st===3;
+    if(onFork){const v=new THREE.Vector3(1.25,fork.position.y+0.05+(both&&k===0?0.74:0),0).applyMatrix4(new THREE.Matrix4().compose(fk.position,fk.quaternion,new THREE.Vector3(1,1,1)));P[k].position.copy(v);P[k].rotation.y=fk.rotation.y;}
+    else{const r=restPos(k,t);P[k].position.copy(W(r[0],r[1]).setY(Math.max(0,r[2])));}
+  });
+  // trail
+  if(showTrail){for(let n=0;n<TR;n++){const i=Math.max(0,s.i-(TR-1-n)),p=W(F.x[i],F.y[i]);tp[n*3]=p.x;tp[n*3+1]=.04;tp[n*3+2]=p.z;const c=SC[F.s[i]]||new THREE.Color(1,1,1);tc[n*3]=c.r;tc[n*3+1]=c.g;tc[n*3+2]=c.b;}
+   tg.attributes.position.needsUpdate=tg.attributes.color.needsUpdate=true;}
+  trail.visible=showTrail;
+  if(view==='follow'){tgtPos.copy(fk.position);const back=new THREE.Vector3(-9,7,0).applyAxisAngle(new THREE.Vector3(0,1,0),fk.rotation.y);camPos.copy(fk.position).add(back);cam.position.lerp(camPos,force?1:.08);ctl.target.lerp(tgtPos,force?1:.15);}
+  // readouts
+  const sp=Math.hypot(F.x[Math.min(s.i+2,N-1)]-F.x[Math.max(s.i-2,0)],F.y[Math.min(s.i+2,N-1)]-F.y[Math.max(s.i-2,0)])/Math.max(.2,F.t[Math.min(s.i+2,N-1)]-F.t[Math.max(s.i-2,0)]);
+  $('clock').textContent=`${mmss(t-T0)} of ${mmss(T1-T0)}`;
+  const st=F.s[s.i];$('state').textContent=SN[st];$('state').style.background=`var(${SV[st]})`;
+  $('spd').textContent=(sp*3.6).toFixed(1)+' km/h';$('fz').textContent=Math.max(0,s.z).toFixed(2)+' m';
+  $('dist').textContent=Math.round(cum[s.i])+' m';$('ld').textContent=Math.round(cumL[s.i])+' m';$('anc').textContent=F.a[s.i];
+  $('rev').style.visibility=F.r[s.i]?'visible':'hidden';
+  $('head').style.left=((t-T0)/(T1-T0)*100)+'%';$('track').setAttribute('aria-valuenow',Math.round(t-T0));
+  document.querySelectorAll('#log li').forEach(li=>{const e=D.events[+li.dataset.i];li.classList.toggle('done',e.t1<=t);li.classList.toggle('now',e.t0<=t&&t<e.t1);});
+  plabel.forEach((el,k)=>{el._p=P[k].position.clone().setY(P[k].position.y+0.9);});
+}
+function place(){const r=stage.getBoundingClientRect();
+  for(const l of[...labels,...plabel.map(el=>({el,p:el._p}))]){if(!l.p)continue;const v=l.p.clone().project(cam);const vis=v.z<1&&Math.abs(v.x)<1.1&&Math.abs(v.y)<1.1;l.el.style.display=vis?'':'none';l.el.style.left=((v.x+1)/2*r.width)+'px';l.el.style.top=((1-v.y)/2*r.height)+'px';}}
+function size(){const r=stage.getBoundingClientRect();renderer.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix();dirty=true;}
+const ro=new ResizeObserver(size);ro.observe(stage);
+ctl.addEventListener('change',()=>dirty=true);
+function loop(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+  if(playing){t+=dt*speed;if(t>T1)t=T0;dirty=true;}
+  if(dirty||view==='follow'){draw(false);ctl.update();renderer.render(scene,cam);place();dirty=view==='follow'&&playing;}
+  requestAnimationFrame(loop);}
+// controls
+const setPlay=p=>{playing=p;$('play').textContent=p?'Pause':'Play';};
+$('play').onclick=()=>setPlay(!playing);
+$('speed').onchange=e=>speed=+e.target.value;
+const seek=x=>{const r=$('track').getBoundingClientRect();t=T0+Math.min(1,Math.max(0,(x-r.left)/r.width))*(T1-T0);dirty=true;draw(true);};
+let drag=false;$('track').addEventListener('pointerdown',e=>{drag=true;seek(e.clientX);});addEventListener('pointermove',e=>drag&&seek(e.clientX));addEventListener('pointerup',()=>drag=false);
+$('track').addEventListener('keydown',e=>{if(e.key==='ArrowRight'){t=Math.min(T1,t+10);dirty=true;}if(e.key==='ArrowLeft'){t=Math.max(T0,t-10);dirty=true;}});
+$('log').addEventListener('click',e=>{const li=e.target.closest('li');if(!li)return;t=Math.max(T0,D.events[+li.dataset.i].t0-4);dirty=true;draw(true);});
+$('vOver').onclick=()=>setView('over');$('vTop').onclick=()=>setView('top');$('vFollow').onclick=()=>{setView('follow');draw(true);};
+$('tTrail').onclick=e=>{showTrail=!showTrail;e.target.setAttribute('aria-pressed',showTrail);dirty=true;};
+$('tHeat').onclick=e=>{heat.visible=!heat.visible;e.target.setAttribute('aria-pressed',heat.visible);dirty=true;};
+new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
+setView('over');size();theme();setPlay(playing);requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
